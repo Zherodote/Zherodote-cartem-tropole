@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Les cinq plus grandes métropoles du monde : planisphère interactif</title>
+<style>
+  :root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #101828;
+    background: #eef3f9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; }
+  header { text-align: center; margin-bottom: 12px; }
+  header h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  header p { margin: 0; color: #475467; font-size: 0.95rem; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
+    margin: 12px auto; max-width: 1100px;
+  }
+  button {
+    font: inherit; font-weight: 600; border: 2px solid #2563eb; background: #fff;
+    color: #1d4ed8; border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer;
+  }
+  button.level.active { background: #2563eb; color: #fff; }
+  button.ghost { border-color: #94a3b8; color: #334155; }
+  #score { font-weight: 700; color: #1d4ed8; background: #dbedff; border-radius: 999px; padding: 8px 16px; }
+  main {
+    display: flex; gap: 16px; max-width: 1100px; margin: 0 auto; align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  #stage {
+    position: relative; width: 100%; max-width: 700px; flex: 2 1 420px;
+    aspect-ratio: 2 / 1; background: #cfe3f5; border-radius: 14px; overflow: hidden;
+    box-shadow: 0 2px 10px rgba(16,24,40,.12); touch-action: manipulation;
+  }
+  #stage svg { width: 100%; height: 100%; display: block; }
+  #targets { position: absolute; inset: 0; }
+  .target {
+    position: absolute; width: 5.2%; aspect-ratio: 1/1; transform: translate(-50%,-50%);
+    border: 2.5px dashed #2563eb; border-radius: 50%; background: rgba(255,255,255,.55);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(9px, 1.3vw, 14px); font-weight: 700; color: #1e3a8a; text-align: center;
+    padding: 2px; line-height: 1.05; overflow: hidden;
+  }
+  #stage.levelbc .target { border-color: transparent; background: transparent; color: transparent; }
+  .target.filled {
+    background: #166534; border: 2.5px solid #14532d; color: #fff;
+  }
+  #stage.corrmode .target:not(.filled) {
+    border-color: #b45309; background: rgba(255,255,255,.75); color: #7c2d12;
+  }
+  .target.wrong { animation: shake .4s; }
+  @keyframes shake {
+    0%,100% { transform: translate(-50%,-50%); }
+    25% { transform: translate(calc(-50% - 6px),-50%); }
+    75% { transform: translate(calc(-50% + 6px),-50%); }
+  }
+  #side {
+    flex: 1 1 260px; min-width: 260px; background: #fff; border-radius: 14px; padding: 14px;
+    box-shadow: 0 2px 10px rgba(16,24,40,.12);
+  }
+  #levelnote { font-weight: 600; color: #1d4ed8; min-height: 3.2em; }
+  #tray { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; min-height: 52px; }
+  .chip {
+    font: inherit; font-weight: 700; border: 2px solid #94a3b8; background: #f8fafc;
+    color: #101828; border-radius: 12px; padding: 10px 14px; min-height: 44px; cursor: pointer;
+  }
+  .chip.selected { border-color: #2563eb; background: #dbedff; box-shadow: 0 0 0 3px rgba(37,99,235,.25); }
+  .chip.hide { display: none; }
+  .chip.func { border-color: #9333ea; color: #6b21a8; }
+  .chip.func.selected { border-color: #9333ea; background: #f3e8ff; box-shadow: 0 0 0 3px rgba(147,51,234,.25); }
+  #msg { min-height: 3.8em; font-weight: 600; padding: 8px 10px; border-radius: 10px; background: #f2f6fb; }
+  #msg.ok { background: #dcfce7; color: #14532d; }
+  #msg.ko { background: #fee2e2; color: #7f1d1d; }
+  #quiz { margin-top: 8px; display: none; }
+  .qrow { padding: 8px 0; border-bottom: 1px solid #e5eaf0; }
+  .qrow .qt { font-weight: 700; margin-bottom: 6px; }
+  .qrow.done-ok .qt { color: #166534; }
+  .qbtn { margin-right: 6px; }
+  .qbtn.picked-ok { background: #166534; border-color: #14532d; color: #fff; }
+  .qbtn.picked-ko { background: #991b1b; border-color: #7f1d1d; color: #fff; }
+  .fcard {
+    border: 2px dashed #9333ea; border-radius: 12px; padding: 10px; margin: 8px 0;
+    font-weight: 700; color: #4c1d95; background: #faf5ff; cursor: pointer;
+  }
+  .fcard.selected { border-style: solid; background: #f3e8ff; box-shadow: 0 0 0 3px rgba(147,51,234,.25); }
+  .fcard.ok { border-color: #14532d; background: #dcfce7; color: #14532d; }
+  #hint { color: #475467; font-size: .85rem; }
+  footer { max-width: 1100px; margin: 14px auto 0; color: #475467; font-size: .85rem; }
+  @media (max-width: 700px) { main { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Les cinq plus grandes métropoles du monde</h1>
+  <p>Séance 6 : localiser, nommer, classer et associer les fonctions mondiales. Choisis ton niveau, puis suis la consigne du panneau de droite.</p>
+</header>
+<div class="toolbar" id="toolbar">
+  <button class="level active" data-level="A">Niveau A : placer et nommer</button>
+  <button class="level" data-level="B">Niveau B : placer, nommer et classer</button>
+  <button class="level" data-level="C">Niveau C : placer, classer et associer</button>
+  <button class="ghost" id="corrbtn">Afficher la correction</button>
+  <button class="ghost" id="resetbtn">Recommencer</button>
+  <span id="score">Placées : 0/5</span>
+</div>
+<main>
+  <div id="stage" class="levela">
+    <svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-label="Planisphère du monde"></svg>
+    <div id="targets"></div>
+  </div>
+  <aside id="side">
+    <p id="levelnote"></p>
+    <div id="tray"></div>
+    <div id="quiz"></div>
+    <div id="funcs" style="display:none">
+      <p style="font-weight:700;margin:6px 0">Associe chaque métropole à sa fonction mondiale.</p>
+      <div id="fchips"></div>
+      <div id="fcards"></div>
+    </div>
+    <div id="msg">Bienvenue ! Touche une étiquette de ville pour commencer.</div>
+    <p id="hint">Astuce : tu touches une étiquette, puis tu touches le planisphère à l'endroit juste. Ta tablette fonctionne avec le doigt, pas besoin de souris.</p>
+  </aside>
+</main>
+<footer>Données de population : rapport ONU DESA 2025 (agglomérations, méthodologie « degré d'urbanisation ») : Jakarta 42 M, Dhaka 37 M, Tokyo 33 M, Delhi 30 M, Shanghai 30 M. Les cinq premières métropoles mondiales sont toutes en Asie.</footer>
+<script>
+(function(){
+  'use strict';
+  var PX = function(lon){ return (lon + 180) * (1000 / 360); };
+  var PY = function(lat){ return (90 - lat) * (500 / 150); };
+
+  var LAND = [
+    { pts: [[-166,65],[-150,59],[-136,57],[-124,48],[-121,37],[-114,29],[-105,22],[-95,16],[-84,9],[-78,8],[-83,13],[-90,19],[-96,26],[-88,30],[-81,25],[-76,35],[-70,42],[-60,46],[-53,48],[-57,54],[-65,60],[-58,63],[-68,69],[-85,68],[-100,69],[-118,70],[-135,69],[-152,70]] },
+    { pts: [[-52,60],[-42,60],[-30,67],[-24,72],[-32,79],[-50,80],[-58,74],[-55,66]] },
+    { pts: [[-77,8],[-70,11],[-61,10],[-51,4],[-44,-3],[-35,-6],[-39,-14],[-41,-22],[-48,-26],[-53,-34],[-58,-39],[-65,-42],[-70,-46],[-71,-54],[-67,-56],[-72,-50],[-73,-44],[-72,-37],[-70,-27],[-70,-18],[-76,-14],[-81,-6],[-80,0],[-77,6]] },
+    { pts: [[-9,43],[-2,49],[1,51],[8,54],[8,58],[6,63],[14,68],[24,71],[33,69],[40,66],[45,67],[52,68],[66,69],[75,72],[85,74],[100,76],[113,74],[125,73],[140,72],[160,70],[178,69],[179,66],[172,62],[163,60],[160,55],[156,52],[153,59],[144,58],[141,52],[140,47],[135,43],[129,40],[129,35],[124,38],[121,33],[121,29],[117,24],[110,21],[108,17],[106,10],[104,2],[100,7],[97,12],[94,18],[91,23],[87,21],[83,17],[79,12],[76,9],[73,16],[70,22],[66,25],[60,25],[56,27],[50,29],[47,30],[51,27],[56,25],[58,21],[52,16],[45,12],[42,16],[39,21],[35,28],[34,31],[35,34],[36,36],[33,36],[29,36],[26,38],[21,38],[18,42],[15,38],[12,44],[10,44],[3,43],[-1,38],[-6,36],[-9,37]] },
+    { pts: [[-17,15],[-16,22],[-13,28],[-9,31],[-6,34],[0,36],[10,37],[20,32],[30,31],[32,30],[37,20],[43,11],[48,11],[51,12],[46,1],[41,-2],[40,-4],[39,-8],[36,-15],[35,-20],[33,-26],[27,-34],[18,-34],[14,-26],[12,-18],[13,-11],[12,-6],[9,-1],[6,4],[0,5],[-8,5],[-13,9]] },
+    { pts: [[114,-22],[122,-18],[130,-13],[136,-12],[140,-17],[146,-19],[150,-23],[153,-27],[151,-34],[146,-39],[140,-38],[135,-35],[130,-32],[124,-33],[117,-33],[113,-26]] },
+    { pts: [[141,45],[145,44],[142,40],[136,34],[131,32],[131,34],[135,35],[139,37]] },
+    { pts: [[-5,50],[1,51],[0,53],[-2,56],[-5,58],[-7,57],[-4,54],[-5,52]] },
+    { pts: [[-10,52],[-6,52],[-6,55],[-10,55]] },
+    { pts: [[96,5],[103,-2],[108,-6],[105,-6],[99,0],[95,4]] },
+    { pts: [[106,-6],[114,-8],[112,-9],[106,-7]] },
+    { pts: [[110,2],[117,3],[119,-2],[114,-4],[110,-1]] },
+    { pts: [[121,18],[124,12],[126,7],[122,8],[119,14]] },
+    { pts: [[132,-1],[141,-3],[147,-7],[140,-9],[133,-5],[130,-2]] },
+    { pts: [[47,-13],[50,-16],[49,-24],[45,-25],[44,-19]] },
+    { pts: [[173,-35],[178,-38],[174,-42],[168,-45],[171,-41],[172,-38]] }
+  ];
+
+  var CITIES = [
+    { id:'jakarta',  nom:'Jakarta',  lon:106.8, lat:-6.2,  pop:'42 millions', capitale:true,  info:'Capitale politique du grand pays d’Asie du Sud-Est.' },
+    { id:'dhaka',    nom:'Dhaka',    lon:90.4,  lat:23.8,  pop:'37 millions', capitale:true,  info:'Capitale du Bangladesh, au cœur d’une grande région textile.' },
+    { id:'tokyo',    nom:'Tokyo',    lon:139.7, lat:35.7,  pop:'33 millions', capitale:true, fonc:'Géant économique mondial', info:'Capitale du Japon et géant économique mondial : bourses, grands groupes, technologie.' },
+    { id:'delhi',    nom:'Delhi',    lon:77.2,  lat:28.6,  pop:'30 millions', capitale:true,  fonc:'Capitale politique de l’Inde', info:'Centre politique et des services du pays.' },
+    { id:'shanghai', nom:'Shanghai', lon:121.5, lat:31.2,  pop:'30 millions', capitale:false, fonc:'Finance et grand port', info:'Bourse, banques et premier port du monde.' }
+  ];
+
+  var stage = document.getElementById('stage');
+  var svg = document.getElementById('map');
+  var targetsBox = document.getElementById('targets');
+  var tray = document.getElementById('tray');
+  var msg = document.getElementById('msg');
+  var note = document.getElementById('levelnote');
+  var scoreBox = document.getElementById('score');
+  var quiz = document.getElementById('quiz');
+  var funcsBox = document.getElementById('funcs');
+  var fchips = document.getElementById('fchips');
+  var fcards = document.getElementById('fcards');
+  var corrbtn = document.getElementById('corrbtn');
+  var resetbtn = document.getElementById('resetbtn');
+  var toolbar = document.getElementById('toolbar');
+
+  var state = { level:'A', placed:{}, selected:null, corr:false, fsel:null, done:0 };
+
+  function says(t, kind){
+    msg.textContent = t;
+    msg.className = kind || '';
+  }
+  function sayHTML(html, kind){
+    msg.innerHTML = html;
+    msg.className = kind || '';
+  }
+
+  function drawMap(){
+    var html = '';
+    html += '<rect x="0" y="0" width="1000" height="500" fill="#cfe3f5"/>';
+    html += '<line x1="0" y1="300" x2="1000" y2="300" stroke="#8fb6d9" stroke-width="1.5" stroke-dasharray="8 8"/>';
+    html += '<text x="12" y="295" font-size="14" fill="#5b7c9e" font-weight="700">équateur</text>';
+    html += '<g fill="#dcecfa" stroke="#7fa6c9" stroke-width="1.4" stroke-linejoin="round">';
+    LAND.forEach(function(c){
+      var d = 'M' + c.pts.map(function(p){ return PX(p[0]).toFixed(1) + ' ' + PY(p[1]).toFixed(1); }).join('L') + 'Z';
+      html += '<path d="' + d + '"/>';
+    });
+    html += '</g>';
+    svg.innerHTML = html;
+  }
+
+  function targetPos(city){
+    return { left: (PX(city.lon) / 10) + '%', top: (PY(city.lat) / 5) + '%' };
+  }
+
+  function buildTargets(){
+    targetsBox.innerHTML = '';
+    CITIES.forEach(function(c){
+      var t = document.createElement('div');
+      t.className = 'target';
+      t.dataset.id = c.id;
+      var p = targetPos(c);
+      t.style.left = p.left;
+      t.style.top = p.top;
+      t.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        onTargetPick(c, t);
+      });
+      targetsBox.appendChild(t);
+    });
+    stage.addEventListener('click', function(ev){
+      if (state.level === 'A' || !state.selected){ return; }
+      if (ev.target !== stage && ev.target !== targetsBox && ev.target !== svg){ return; }
+      var r = stage.getBoundingClientRect();
+      var cx = (ev.clientX - r.left) / r.width * 100;
+      var cy = (ev.clientY - r.top) / r.height * 100;
+      var best = null, bestD = 1e9;
+      CITIES.forEach(function(c){
+        if (state.placed[c.id]){ return; }
+        var dx = cx - PX(c.lon)/10, dy = cy - PY(c.lat)/5;
+        var d = Math.sqrt(dx*dx + dy*dy);
+        if (d < bestD){ bestD = d; best = c; }
+      });
+      if (best && bestD <= 5){
+        onTargetPick(best, targetsBox.querySelector('[data-id="' + best.id + '"]'));
+      } else {
+        says('Trop loin des cinq métropoles : touche plus près d’une côte du bon continent (tout est en Asie).', 'ko');
+      }
+    });
+  }
+
+  function onTargetPick(city, t){
+    if (!state.selected){
+      if (state.corr){ return; }
+      says('Touche d’abord une étiquette de ville dans le panneau de droite, puis touche le planisphère.', 'ko');
+      return;
+    }
+    if (state.placed[city.id]){ return; }
+    var chipEl = tray.querySelector('[data-id="' + state.selected + '"]');
+    var selCity = CITIES.filter(function(x){ return x.id === state.selected; })[0];
+    if (selCity.id === city.id){
+      t.classList.add('filled');
+      t.textContent = city.nom;
+      if (chipEl){ chipEl.classList.add('hide'); }
+      state.placed[city.id] = true;
+      state.selected = null;
+      state.done++;
+      scoreBox.textContent = 'Placées : ' + state.done + '/5';
+      says('Bien joué ! ' + city.nom + ' compte ' + city.pop + ' d’habitants (agglomération).', 'ok');
+      if (state.done === CITIES.length){ afterPlacement(); }
+    } else {
+      t.classList.add('wrong');
+      setTimeout(function(){ t.classList.remove('wrong'); }, 450);
+      says('Pas encore : ' + selCity.nom + ' ne se trouve pas à ' + city.nom + '. Observe les côtes et retouche le planisphère.', 'ko');
+    }
+  }
+
+  function buildChips(){
+    tray.innerHTML = '';
+    state.selected = null;
+    var shuffled = CITIES.slice().sort(function(){ return Math.random() - 0.5; });
+    shuffled.forEach(function(c){
+      var ch = document.createElement('button');
+      ch.className = 'chip';
+      ch.dataset.id = c.id;
+      ch.textContent = c.nom;
+      ch.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        pickChip(c, ch);
+      });
+      tray.appendChild(ch);
+    });
+  }
+
+  function pickChip(city, ch){
+    if (state.placed[city.id]){ says(city.nom + ' est déjà placée.', 'ok'); return; }
+    tray.querySelectorAll('.chip').forEach(function(el){ el.classList.remove('selected'); });
+    ch.classList.add('selected');
+    state.selected = city.id;
+    says('Très bien : ' + city.nom + ' est sélectionnée. Touche maintenant le planisphère à l’endroit exact.', 'ok');
+  }
+
+  function afterPlacement(){
+    if (state.level === 'A'){
+      sayHTML('Niveau A réussi ! Passe au niveau B : même jeu, sans les ronds blancs, plus la question « capitale ? ».<br><br><button class="qbtn" id="gob">Aller au niveau B</button>', 'ok');
+      var b = document.getElementById('gob');
+      if (b){ b.addEventListener('click', function(){ startLevel('B'); }); }
+    } else if (state.level === 'B'){
+      startQuiz();
+    } else {
+      startFunctions();
+    }
+  }
+
+  function startQuiz(){
+    quiz.style.display = 'block';
+    quiz.innerHTML = '<p style="font-weight:700;margin:6px 0">Deuxième mission : chaque métropole est-elle une capitale ?</p>';
+    var qOrder = CITIES.slice().sort(function(){ return Math.random() - 0.5; });
+    qOrder.forEach(function(c){
+      var row = document.createElement('div');
+      row.className = 'qrow';
+      row.innerHTML = '<div class="qt">' + c.nom + ' : capitale ?</div>';
+      ['Oui','Non'].forEach(function(rep){
+        var btn = document.createElement('button');
+        btn.className = 'qbtn';
+        btn.textContent = rep;
+        btn.addEventListener('click', function(){
+          if (row.classList.contains('done-ok')){ return; }
+          var good = (rep === 'Oui') === c.capitale;
+          if (good){
+            state.selected = null;
+            btn.classList.add('picked-ok');
+            row.classList.add('done-ok');
+            row.querySelector('.qt').textContent = c.nom + ' : ' + (c.capitale ? 'capitale, exact ! ' : 'pas une capitale, exact ! ') + c.info;
+            checkQuizDone();
+          } else {
+            btn.classList.add('picked-ko');
+            setTimeout(function(){ btn.classList.remove('picked-ko'); }, 900);
+          }
+        });
+        row.appendChild(btn);
+      });
+      quiz.appendChild(row);
+    });
+    says('Toutes placées ! Maintenant, question par question : oui ou non.', 'ok');
+  }
+
+  function checkQuizDone(){
+    var rows = quiz.querySelectorAll('.qrow');
+    var done = 0;
+    rows.forEach(function(r){ if (r.classList.contains('done-ok')){ done++; } });
+    if (done === rows.length){
+      sayHTML('Niveau B réussi ! Tu sais placer, nommer et classer. Passe au niveau C : associer les fonctions mondiales.<br><br><button class="qbtn" id="goc">Aller au niveau C</button>', 'ok');
+      var c = document.getElementById('goc');
+      if (c){ c.addEventListener('click', function(){ startLevel('C'); }); }
+    }
+  }
+
+  function startFunctions(){
+    quiz.style.display = 'none';
+    funcsBox.style.display = 'block';
+    fchips.innerHTML = '';
+    fcards.innerHTML = '';
+    state.fsel = null;
+    var trio = CITIES.filter(function(c){ return c.fonc; });
+    var shF = trio.slice().sort(function(){ return Math.random() - 0.5; });
+    shF.forEach(function(c){
+      var ch = document.createElement('button');
+      ch.className = 'chip func';
+      ch.textContent = c.fonc;
+      ch.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        fchips.querySelectorAll('.chip').forEach(function(el){ el.classList.remove('selected'); });
+        ch.classList.add('selected');
+        state.fsel = c.id;
+        says('Fonction sélectionnée. Touche maintenant la fiche « ' + c.nom + ' » en dessous.', 'ok');
+      });
+      fchips.appendChild(ch);
+    });
+    trio.forEach(function(c){
+      var card = document.createElement('div');
+      card.className = 'fcard';
+      card.textContent = c.nom + ' : quelle fonction mondiale ?';
+      card.addEventListener('click', function(){
+        if (card.classList.contains('ok')){ return; }
+        if (!state.fsel){
+          says('Touche d’abord une fonction violette au-dessus.', 'ko');
+          return;
+        }
+        if (state.fsel === c.id){
+          card.className = 'fcard ok';
+          card.textContent = c.nom + ' : ' + c.fonc + '. ' + c.info;
+          state.fsel = null;
+          fchips.querySelectorAll('.chip').forEach(function(el){ el.classList.remove('selected'); });
+          var rest = fcards.querySelectorAll('.fcard:not(.ok)').length;
+          if (rest === 0){
+            sayHTML('Niveau C réussi ! Tu sais placer, nommer, classer et associer les fonctions qui permettent à ces métropoles de rayonner à l’échelle mondiale. Bravo !', 'ok');
+          } else {
+            says('Exact ! Il reste ' + rest + ' association' + (rest > 1 ? 's' : '') + '.', 'ok');
+          }
+        } else {
+          says('Pas cette fonction pour ' + c.nom + '. Réessaie avec une autre fonction.', 'ko');
+        }
+      });
+      fcards.appendChild(card);
+    });
+    says('Toutes placées ! Dernière mission : les fonctions mondiales.', 'ok');
+  }
+
+  function setCorrection(on){
+    state.corr = on;
+    stage.classList.toggle('corrmode', on);
+    document.querySelectorAll('.target').forEach(function(t){
+      if (t.classList.contains('filled')){ return; }
+      var c = CITIES.filter(function(x){ return x.id === t.dataset.id; })[0];
+      t.textContent = on && c ? c.nom : '';
+    });
+    corrbtn.textContent = on ? 'Masquer la correction' : 'Afficher la correction';
+    says(on ? 'Correction affichée : les noms attendus apparaissent à leur emplacement. Touche « Recommencer » pour t’exercer à nouveau.' : 'Correction masquée.', 'ok');
+  }
+
+  function startLevel(level){
+    state.level = level;
+    state.placed = {};
+    state.selected = null;
+    state.fsel = null;
+    state.done = 0;
+    state.corr = false;
+    stage.classList.toggle('levelbc', level !== 'A');
+    stage.classList.remove('corrmode');
+    corrbtn.textContent = 'Afficher la correction';
+    scoreBox.textContent = 'Placées : 0/5';
+    quiz.style.display = 'none';
+    quiz.innerHTML = '';
+    funcsBox.style.display = 'none';
+    fchips.innerHTML = '';
+    fcards.innerHTML = '';
+    toolbar.querySelectorAll('.level').forEach(function(b){
+      b.classList.toggle('active', b.dataset.level === level);
+    });
+    var notes = {
+      A: 'Niveau A : les ronds blancs t’indiquent les emplacements. Touche une étiquette, puis le rond au bon endroit. Observe bien les côtes !',
+      B: 'Niveau B : cette fois, pas de ronds visibles ! Touche une étiquette, puis le planisphère au bon endroit. Ensuite tu devras classer chaque métropole (capitale ou pas).',
+      C: 'Niveau C : comme le niveau B, plus une mission finale : associer à Tokyo, Delhi et Shanghai leur fonction mondiale.'
+    };
+    note.textContent = notes[level];
+    drawMap();
+    buildTargets();
+    buildChips();
+    says('Le jeu est prêt : touche une étiquette de ville dans le panneau de droite.', 'ok');
+  }
+
+  toolbar.querySelectorAll('.level').forEach(function(b){
+    b.addEventListener('click', function(){ startLevel(b.dataset.level); });
+  });
+  corrbtn.addEventListener('click', function(){ setCorr(); });
+  resetbtn.addEventListener('click', function(){ startLevel(state.level); });
+
+  function setCorr(){
+    setCorrection(!state.corr);
+  }
+
+  startLevel('A');
+})();
+</script>
+</body>
+</html>
